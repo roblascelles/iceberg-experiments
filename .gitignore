@@ -27,8 +27,33 @@ ENV/
 
 # PySpark/Project specific
 warehouse/
+iceberg_warehouse/
+spark-warehouse/
+metastore_db/
 *.log
+*.jar
+derby.log
 .DS_Store
+
+# .NET
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+.vs/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+**/Properties/launchSettings.json
+*.pidb
+*.svclog
+*.scc
+_NCrunch*
 
 # IDE
 .idea/

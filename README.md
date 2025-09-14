@@ -1,18 +1,37 @@
 # Payment Stream Demo
 
-This project demonstrates streaming payment data generation using PySpark, writing to partitioned Parquet tables.
+This project demonstrates streaming payment data generation using PySpark, with support for both Parquet and Apache Iceberg table formats.
 
 ## Features
 
 - Generates realistic payment data using Faker library
 - Streams data at 10 records per second
 - Partitions data by date
+- Supports both Parquet and Iceberg table formats
 - Full payment schema with 20+ fields including:
   - Transaction details (ID, amount, currency)
   - Customer information
   - Merchant information
   - Payment method details
   - Risk scores and status
+
+### Parquet vs Iceberg
+
+The project provides two implementations:
+
+#### Parquet (`payment_stream_parquet.py`)
+- Simple, traditional Parquet file format
+- Direct file system writes
+- Basic partitioning support
+- Suitable for basic data lake scenarios
+
+#### Iceberg (`payment_stream_iceberg.py`)
+- Advanced table format with schema evolution
+- ACID transactions
+- Time travel capabilities
+- Partition evolution
+- Better metadata management
+- Optimistic concurrency support
 
 ## Setup
 
@@ -27,17 +46,33 @@ source .venv/bin/activate  # On Windows use: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+3. For Iceberg support, download the runtime JAR:
+```bash
+curl -O https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.5_2.12/1.4.2/iceberg-spark-runtime-3.5_2.12-1.4.2.jar
+```
+
 ## Running the Demo
 
-The script will:
+The scripts will:
 - Generate 10 payment records per second
-- Write them to a Parquet table partitioned by date
+- Write them to a table partitioned by date
 - Run for 30 seconds by default
 
-To run the demo:
+### Parquet Version
 ```bash
 # Make sure you're in your virtual environment, then:
 python payment_stream_parquet.py
+```
+
+### Iceberg Version
+```bash
+python payment_stream_iceberg.py
+```
+
+### Querying Iceberg Data
+```bash
+# Run example queries on the Iceberg table
+python query_iceberg.py
 ```
 
 ## Configuration Options
@@ -60,10 +95,16 @@ stream_payments(spark, schema)
 
 ## Output Data
 
-The data is written to:
+### Parquet Version
 - Location: `./warehouse/payment_db.db/payments/`
 - Format: Parquet
 - Partitioning: By date (YYYY-MM-DD)
+
+### Iceberg Version
+- Location: `./iceberg_warehouse/local/payments/`
+- Format: Iceberg (using Parquet as underlying storage)
+- Partitioning: By date (YYYY-MM-DD)
+- Metadata: Stored in Iceberg format for better table management
 
 ## Schema
 
@@ -81,6 +122,8 @@ The payment data includes:
 
 ## Dependencies
 
+- Python 3.x
 - PySpark 3.5.0
 - Faker
-- Python 3.x
+- pyiceberg[hive] (for Iceberg support)
+- Iceberg Spark Runtime 3.5_2.12 JAR (for Iceberg support)

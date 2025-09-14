@@ -193,9 +193,6 @@ def stream_payments(spark, batch_size=10, max_records=None, duration_seconds=Non
                 total_records += batch_size
                 print(f"Wrote {batch_size} payments at {datetime.datetime.now()} (Total: {total_records})")
                 
-                # Wait for 1 second before next batch
-                time.sleep(1)
-                
             except Exception as e:
                 print(f"Error writing batch: {str(e)}")
                 break
