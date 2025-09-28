@@ -1,39 +1,21 @@
 # Payment Stream Demo
 
-This project demonstrates streaming payment data generation using PySpark, with support for both Parquet and Apache Iceberg table formats.
-
-## Features
-
-- Generates realistic payment data using Faker library
-- Streams data at 10 records per second
-- Partitions data by date
-- Supports both Parquet and Iceberg table formats
-- Full payment schema with 20+ fields including:
-  - Transaction details (ID, amount, currency)
-  - Customer information
-  - Merchant information
-  - Payment method details
-  - Risk scores and status
-
-### Parquet vs Iceberg
-
-The project provides two implementations:
-
-#### Parquet (`payment_stream_parquet.py`)
-- Simple, traditional Parquet file format
-- Direct file system writes
-- Basic partitioning support
-- Suitable for basic data lake scenarios
-
-#### Iceberg (`payment_stream_iceberg.py`)
-- Advanced table format with schema evolution
-- ACID transactions
-- Time travel capabilities
-- Partition evolution
-- Better metadata management
-- Optimistic concurrency support
+This project demonstrates streaming payment data generation using PySpark, with support for Apache Iceberg table format.
 
 ## Setup
+
+### Docker Setup 
+
+The easiest way to run this project is using Docker, which automatically downloads all required JARs:
+
+```bash
+# Build and start services
+docker compose up --build
+```
+
+### Local Development Setup
+
+If you want to run the Python scripts locally:
 
 1. Create a Python virtual environment:
 ```bash
@@ -46,34 +28,65 @@ source .venv/bin/activate  # On Windows use: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-3. For Iceberg support, download the runtime JAR:
+3. Download required JARs for Iceberg and S3 support:
 ```bash
-curl -O https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.5_2.12/1.4.2/iceberg-spark-runtime-3.5_2.12-1.4.2.jar
+# Create lib directory
+mkdir -p lib
+
+# Iceberg Spark Runtime
+curl -o lib/iceberg-spark-runtime-3.5_2.12-1.4.2.jar https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.5_2.12/1.4.2/iceberg-spark-runtime-3.5_2.12-1.4.2.jar
+
+# Hadoop AWS for S3 support
+curl -o lib/hadoop-aws-3.3.4.jar https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-aws/3.3.4/hadoop-aws-3.3.4.jar
+
+# AWS Java SDK
+curl -o lib/aws-java-sdk-bundle-1.12.262.jar https://repo1.maven.org/maven2/com/amazonaws/aws-java-sdk-bundle/1.12.262/aws-java-sdk-bundle-1.12.262.jar
+```
+
+4. Start MinIO locally:
+```bash
+docker compose up -d minio
 ```
 
 ## Running the Demo
 
-The scripts will:
-- Generate 10 payment records per second
-- Write them to a table partitioned by date
-- Run for 30 seconds by default
+### Docker (Recommended)
 
-### Parquet Version
 ```bash
-# Make sure you're in your virtual environment, then:
-python payment_stream_parquet.py
+# Build and start all services (MinIO + Payment Stream)
+docker compose up --build
+
+# Or start MinIO first, then the payment stream
+docker compose up -d minio
+docker compose up payment-stream
+
+# View logs
+docker compose logs -f payment-stream
 ```
 
-### Iceberg Version
+### Local Development
+
+After completing the local setup above:
+
 ```bash
+# Make sure MinIO is running
+docker compose up -d minio
+
+# Run the script locally (make sure you're in your virtual environment)
 python payment_stream_iceberg.py
 ```
 
-### Querying Iceberg Data
-```bash
-# Run example queries on the Iceberg table
-python query_iceberg.py
-```
+
+### MinIO Console Access
+
+- URL: http://localhost:9001
+- Username: minioadmin
+- Password: minioadmin
+
+The scripts will:
+- Generate 100 payment records per batch
+- Write them to a table partitioned by date
+- Run for 30 seconds by default
 
 ## Configuration Options
 
@@ -95,13 +108,15 @@ stream_payments(spark, schema)
 
 ## Output Data
 
-### Parquet Version
-- Location: `./warehouse/payment_db.db/payments/`
-- Format: Parquet
-- Partitioning: By date (YYYY-MM-DD)
+### Docker Setup
+- **MinIO Storage**: `./minio-data/iceberg-warehouse/`
+- **Format**: Iceberg (using Parquet as underlying storage)
+- **Partitioning**: By date (YYYY-MM-DD)
+- **Access**: MinIO Console at http://localhost:9001
 
 ### Iceberg Version
-- Location: `./iceberg_warehouse/local/payments/`
+- **Docker**: Stored in MinIO at `s3a://iceberg-warehouse/iceberg-warehouse/`
+- **Local**: `./iceberg_warehouse/local/payments/` (if running locally)
 - Format: Iceberg (using Parquet as underlying storage)
 - Partitioning: By date (YYYY-MM-DD)
 - Metadata: Stored in Iceberg format for better table management
@@ -122,8 +137,16 @@ The payment data includes:
 
 ## Dependencies
 
+### Docker (Recommended)
+- Docker and Docker Compose
+- All JARs and Python dependencies are handled automatically
+
+### Local Development
 - Python 3.x
 - PySpark 3.5.0
 - Faker
-- pyiceberg[hive] (for Iceberg support)
-- Iceberg Spark Runtime 3.5_2.12 JAR (for Iceberg support)
+- boto3 (for S3 support)
+- Required JARs:
+  - Iceberg Spark Runtime 3.5_2.12 JAR
+  - Hadoop AWS JAR (for S3 support)
+  - AWS Java SDK Bundle JAR

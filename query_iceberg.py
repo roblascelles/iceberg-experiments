@@ -1,27 +1,11 @@
 from pyspark.sql import SparkSession
-import os
+from iceberg_config import create_iceberg_spark_session
 
-# Configure environment
-os.environ["JAVA_TOOL_OPTIONS"] = "-Djava.security.manager=allow"
-
-# Create Spark session with Iceberg support
-warehouse_location = os.path.join(os.getcwd(), 'iceberg_warehouse')
-iceberg_jar = os.path.join(os.getcwd(), "iceberg-spark-runtime-3.5_2.12-1.4.2.jar")
-
-spark = SparkSession.builder \
-    .appName("Iceberg Query") \
-    .master("local[*]") \
-    .config("spark.sql.warehouse.dir", warehouse_location) \
-    .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions") \
-    .config("spark.sql.catalog.local", "org.apache.iceberg.spark.SparkCatalog") \
-    .config("spark.sql.catalog.local.type", "hadoop") \
-    .config("spark.sql.catalog.local.warehouse", warehouse_location) \
-    .config("spark.jars", iceberg_jar) \
-    .config("spark.sql.defaultCatalog", "local") \
-    .getOrCreate()
-
-# Configure Hadoop filesystem
-spark.sparkContext._jsc.hadoopConfiguration().set("fs.defaultFS", f"file://{os.getcwd()}")
+# Create Spark session (no bucket creation needed for querying)
+spark = create_iceberg_spark_session(
+    app_name="Iceberg Query - S3",
+    create_bucket=False
+)
 
 # Example queries
 print("\nTotal records:")

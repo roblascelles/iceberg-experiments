@@ -7,6 +7,7 @@ import datetime
 import random
 import os
 import uuid
+from iceberg_config import create_iceberg_spark_session
 
 # Initialize Faker
 fake = Faker()
@@ -15,44 +16,6 @@ def custom_round(num, decimals=2):
     """Round a float to a specified number of decimal places"""
     factor = 10 ** decimals
     return float(int(num * factor)) / factor
-
-def create_spark_session():
-    """Create and configure Spark session with Iceberg support"""
-    # Set Python path
-    python_path = os.path.join(os.getcwd(), ".venv", "bin", "python")
-    os.environ["PYSPARK_PYTHON"] = python_path
-    os.environ["PYSPARK_DRIVER_PYTHON"] = python_path
-    
-    # Set Java security manager option
-    os.environ["JAVA_TOOL_OPTIONS"] = "-Djava.security.manager=allow"
-    
-    # Create and configure Spark
-    warehouse_location = os.path.join(os.getcwd(), 'iceberg_warehouse')
-    os.makedirs(warehouse_location, exist_ok=True)
-    
-    # Get the path to the Iceberg runtime JAR
-    iceberg_jar = os.path.join(os.getcwd(), "iceberg-spark-runtime-3.5_2.12-1.4.2.jar")
-    if not os.path.exists(iceberg_jar):
-        raise RuntimeError("Iceberg JAR not found. Please download it using: wget https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.5_2.12/1.4.2/iceberg-spark-runtime-3.5_2.12-1.4.2.jar")
-    
-    spark = SparkSession.builder \
-        .appName("Payment Streaming Demo - Iceberg") \
-        .master("local[*]") \
-        .config("spark.sql.warehouse.dir", warehouse_location) \
-        .config("spark.sql.session.timeZone", "UTC") \
-        .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions") \
-        .config("spark.sql.catalog.local", "org.apache.iceberg.spark.SparkCatalog") \
-        .config("spark.sql.catalog.local.type", "hadoop") \
-        .config("spark.sql.catalog.local.warehouse", warehouse_location) \
-        .config("spark.jars", iceberg_jar) \
-        .config("spark.sql.defaultCatalog", "local") \
-        .getOrCreate()
-    
-    # Configure Hadoop filesystem
-    hadoopConf = spark.sparkContext._jsc.hadoopConfiguration()
-    hadoopConf.set("fs.defaultFS", f"file://{os.getcwd()}")
-    
-    return spark
 
 def create_payment_schema():
     """Define schema for payments data"""
@@ -155,7 +118,6 @@ def ensure_table_exists(spark):
         )
         USING iceberg
         PARTITIONED BY (date)
-        SORT BY (id)
         TBLPROPERTIES (
             'write.format.default' = 'parquet',
             'write.metadata.compression-codec' = 'gzip',
@@ -224,13 +186,16 @@ def stream_payments(spark, batch_size=10, max_records=None, duration_seconds=Non
         print(f"\nStopping payment stream... (Total records written: {total_records})")
 
 def main():
-    # Create Spark session
-    spark = create_spark_session()
+    # Create Spark session with bucket creation enabled
+    spark = create_iceberg_spark_session(
+        app_name="Payment Streaming Demo - Iceberg with S3",
+        create_bucket=True
+    )
     print("Spark session created successfully")
     
     try:
         # Start streaming payments (will run for 30 seconds)
-        stream_payments(spark, batch_size=100, duration_seconds=1800)
+        stream_payments(spark, batch_size=100, duration_seconds=30)
     finally:
         print("\nStopping Spark session...")
         spark.stop()

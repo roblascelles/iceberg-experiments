@@ -1,43 +1,5 @@
 from pyspark.sql import SparkSession
-import os
-
-def create_spark_session():
-    """Create and configure Spark session with Iceberg support"""
-    # Set Python path
-    python_path = os.path.join(os.getcwd(), ".venv", "bin", "python")
-    os.environ["PYSPARK_PYTHON"] = python_path
-    os.environ["PYSPARK_DRIVER_PYTHON"] = python_path
-    
-    # Set Java security manager option
-    os.environ["JAVA_TOOL_OPTIONS"] = "-Djava.security.manager=allow"
-    
-    # Create and configure Spark
-    warehouse_location = os.path.join(os.getcwd(), 'iceberg_warehouse')
-    os.makedirs(warehouse_location, exist_ok=True)
-    
-    # Get the path to the Iceberg runtime JAR
-    iceberg_jar = os.path.join(os.getcwd(), "iceberg-spark-runtime-3.5_2.12-1.4.2.jar")
-    if not os.path.exists(iceberg_jar):
-        raise RuntimeError("Iceberg JAR not found")
-    
-    spark = SparkSession.builder \
-        .appName("Payment Table Optimizer") \
-        .master("local[*]") \
-        .config("spark.sql.warehouse.dir", warehouse_location) \
-        .config("spark.sql.session.timeZone", "UTC") \
-        .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions") \
-        .config("spark.sql.catalog.local", "org.apache.iceberg.spark.SparkCatalog") \
-        .config("spark.sql.catalog.local.type", "hadoop") \
-        .config("spark.sql.catalog.local.warehouse", warehouse_location) \
-        .config("spark.jars", iceberg_jar) \
-        .config("spark.sql.defaultCatalog", "local") \
-        .getOrCreate()
-    
-    # Configure Hadoop filesystem
-    hadoopConf = spark.sparkContext._jsc.hadoopConfiguration()
-    hadoopConf.set("fs.defaultFS", f"file://{os.getcwd()}")
-    
-    return spark
+from iceberg_config import create_iceberg_spark_session
 
 def optimize_table(spark):
     """Optimize the payments table by:
@@ -94,8 +56,11 @@ def optimize_table(spark):
         raise
 
 def main():
-    # Create Spark session
-    spark = create_spark_session()
+    # Create Spark session (no bucket creation needed for optimize)
+    spark = create_iceberg_spark_session(
+        app_name="Payment Table Optimizer - S3",
+        create_bucket=False
+    )
     print("Spark session created successfully")
     
     try:
